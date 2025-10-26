@@ -1,0 +1,15 @@
+/* Import harus di paling atas sebelum @tailwind */
+@import "sweetalert2/dist/sweetalert2.min.css";
+@import "@fortawesome/fontawesome-free/css/all.min.css";
+
+/* Tailwind directives */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Normalisasi warna pagination */
+nav[role="navigation"] > div span,
+nav[role="navigation"] > div a {
+    background-color: white !important;
+    color: #374151 !important; /* gray-700 */
+}
