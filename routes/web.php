@@ -16,13 +16,18 @@ Route::get('/', function () {
         : redirect()->route('login');
 });
 
-Route::get('/register', fn() => redirect()->route('login'));
+//Route::get('/register', fn() => redirect()->route('login'));
 
 Route::middleware('auth')->group(function () {
     Route::get('/dashboard', function () {
-        return Auth::user()->role === 'admin'
-            ? redirect()->route('admin.dashboard')
-            : view('dashboard');
+        switch (Auth::user()->role) {
+            case 'admin':
+                return redirect()->route('admin.dashboard');
+            case 'mahasiswa':
+                return redirect()->route('mahasiswa.dashboard');
+            default:
+                return view('dashboard');
+        }
     })->name('dashboard');
 });
 

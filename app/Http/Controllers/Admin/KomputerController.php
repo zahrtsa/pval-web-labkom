@@ -10,61 +10,28 @@ use Illuminate\Http\Request;
 
 class KomputerController extends Controller
 {
-    // public function index(Request $request)
-    // {
-    //     $query = Komputer::with('lab');
-
-    //     if ($request->has('search') && $request->search != '') {
-    //         $search = $request->search;
-    //         $query->where(function ($q) use ($search) {
-    //             $q->where('nomor_komputer', 'like', "%{$search}%")
-    //                 ->orWhereHas('lab', function ($q2) use ($search) {
-    //                     $q2->where('nama_lab', 'like', "%{$search}%");
-    //                 });
-    //         });
-    //     }
-
-    //     $komputers = $query->latest()->paginate(20);
-
-    //     return view('admin.komputers.index', compact('komputers'));
-    // }
-
-    // public function index(Request $request)
-    // {
-    //     $labs = Lab::withCount('komputers')->orderBy('nama_lab')->get();
-
-    //     $query = Komputer::with('lab');
-
-    //     if ($request->has('search') && $request->search != '') {
-    //         $search = $request->search;
-    //         $query->where(function ($q) use ($search) {
-    //             $q->where('nomor_komputer', 'like', "%{$search}%")
-    //             ->orWhereHas('lab', fn($q2) => $q2->where('nama_lab', 'like', "%{$search}%"));
-    //         });
-    //     }
-
-        
-    // // tambah baris ini
-    //     $lab = null; 
-
-    //     $komputers = $query->latest()->paginate(15);
-
-    //     return view('admin.komputers.index', compact('komputers', 'labs'));
-    // }
-
+    /**
+     * Menampilkan SEMUA komputer (dengan pencarian)
+     */
     public function index(Request $request)
     {
-        $allLabs = Lab::withCount('komputers')->get(); // ganti nama sini
-        $komputers = Komputer::with('lab')->paginate(15);
-        $labSelected = null; // simpan lab yang dipilih
+        $labs = Lab::withCount('komputers')->orderBy('nama_lab')->get();
+        $query = Komputer::with('lab');
 
-        return view('admin.komputers.index', [
-            'komputers' => $komputers,
-            'labs' => $allLabs,
-            'lab' => $labSelected, // tetap kirim nama 'lab' ke blade biar blade gak error
-        ]);
+        // Logika pencarian untuk 'index' (mencari di semua lab)
+        if ($request->has('search') && $request->search != '') {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('nomor_komputer', 'like', "%{$search}%")
+                  ->orWhereHas('lab', fn($q2) => $q2->where('nama_lab', 'like', "%{$search}%"));
+            });
+        }
+
+        $komputers = $query->latest()->paginate(15)->withQueryString(); // Tambahkan withQueryString()
+        $lab = null; // Penting: 'lab' di-set null untuk halaman index
+
+        return view('admin.komputers.index', compact('komputers', 'labs', 'lab'));
     }
-
 
     public function create()
     {
@@ -74,12 +41,27 @@ class KomputerController extends Controller
 
     public function store(Request $request)
     {
+        // Pesan error kustom
+        $messages = [
+            'lab_id.required' => 'Lab harus dipilih.',
+            'nomor_komputer.required' => 'Nomor komputer tidak boleh kosong.',
+            'nomor_komputer.unique' => 'Nomor komputer ini sudah ada di lab yang Anda pilih.',
+            'status.required' => 'Status harus dipilih.',
+        ];
+
         $request->validate([
             'lab_id' => 'required|exists:labs,id',
-            'nomor_komputer' => 'required|max:50|unique:komputers',
+            'nomor_komputer' => [
+                'required',
+                'max:50',
+                // Unik HANYA di dalam lab_id yang sama
+                Rule::unique('komputers')->where(function ($query) use ($request) {
+                    return $query->where('lab_id', $request->lab_id);
+                }),
+            ],
             'status' => 'required|in:aktif,nonaktif,maintenance',
             'keterangan' => 'nullable|max:255',
-        ]);
+        ], $messages);
 
         Komputer::create($request->all());
 
@@ -101,6 +83,14 @@ class KomputerController extends Controller
 
     public function update(Request $request, Komputer $komputer)
     {
+        // Pesan error kustom
+        $messages = [
+            'lab_id.required' => 'Lab harus dipilih.',
+            'nomor_komputer.required' => 'Nomor komputer tidak boleh kosong.',
+            'nomor_komputer.unique' => 'Nomor komputer ini sudah ada di lab yang Anda pilih.',
+            'status.required' => 'Status harus dipilih.',
+        ];
+
         $request->validate([
             'lab_id' => 'required|exists:labs,id',
             'nomor_komputer' => [
@@ -114,7 +104,7 @@ class KomputerController extends Controller
             ],
             'status' => 'required|in:aktif,nonaktif,maintenance',
             'keterangan' => 'nullable|max:255',
-        ]);
+        ], $messages);
 
         $komputer->update($request->all());
 
@@ -129,46 +119,32 @@ class KomputerController extends Controller
         return back()->with('success', 'Komputer berhasil dihapus!');
     }
 
-    // public function byLab($labId)
-    // {
-    //     $lab = Lab::withCount('komputers')
-    //         ->with('komputers')
-    //         ->findOrFail($labId);
-
-    //     $labs = Lab::withCount('komputers')
-    //         ->orderBy('nama_lab')
-    //         ->get();
-
-    //     $komputers = $lab->komputers()->with('lab')->paginate(15);
-
-    //     return view('admin.komputers.index', compact('komputers', 'labs', 'lab'));
-    // }
-
-    // public function byLab(Lab $lab)
-    // {
-    //         // dd($lab->id, $lab->nama_lab);
-    //     // Pastikan memakai type-hint class Lab untuk route model binding
-    //     $lab->loadCount('komputers'); // ini supaya bisa akses jumlah komputer di {{ $lab->komputers_count }}
-
-    //     $labs = Lab::withCount('komputers')->orderBy('nama_lab')->get();
-    //     $komputers = $lab->komputers()->with('lab')->paginate(15);
-
-    //     return view('admin.komputers.index', compact('komputers', 'labs', 'lab'));
-    // }
-    public function byLab(Lab $lab)
+    /**
+     * Menampilkan komputer HANYA DARI LAB SPESIFIK (dengan pencarian)
+     */
+    public function byLab(Request $request, Lab $lab) // Tambahkan Request
     {
         $lab->loadCount('komputers');
         $labs = Lab::withCount('komputers')->orderBy('nama_lab')->get();
-        $komputers = $lab->komputers()->with('lab')->paginate(15);
+
+        // Mulai query HANYA dari komputer di lab ini
+        $query = $lab->komputers()->with('lab');
+
+        // --- LOGIKA PENCARIAN DITAMBAHKAN DI SINI ---
+        if ($request->has('search') && $request->search != '') {
+            $search = $request->search;
+            // Karena sudah di dalam lab, kita hanya perlu cari nomor komputer
+            $query->where('nomor_komputer', 'like', "%{$search}%");
+        }
+        // --- AKHIR LOGIKA PENCARIAN ---
+
+        $komputers = $query->paginate(15)->withQueryString(); // Tambahkan withQueryString()
 
         return view('admin.komputers.index', [
             'komputers' => $komputers,
             'labs' => $labs,
-            'lab' => $lab, // ini yang harus tampil
+            'lab' => $lab, // Variabel $lab ini yang akan ditampilkan di judul
         ]);
     }
-
-
-
-
 }
+

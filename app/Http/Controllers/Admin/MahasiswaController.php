@@ -8,6 +8,8 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
+// Import Rule untuk validasi unique yang lebih baik
+use Illuminate\Validation\Rule;
 
 class MahasiswaController extends Controller
 {
@@ -21,7 +23,7 @@ class MahasiswaController extends Controller
             $query->where(function($q) use ($search) {
                 $q->where('npm', 'like', "%{$search}%")
                   ->orWhere('nama', 'like', "%{$search}%")
-                  ->orWhere('kelas', 'like', "%{$search}%");
+                  ->orWhere('jurusan', 'like', "%{$search}%"); // Mengganti 'kelas' menjadi 'jurusan' agar sesuai field
             });
         }
 
@@ -36,13 +38,29 @@ class MahasiswaController extends Controller
 
     public function store(Request $request)
     {
+        // --- PERUBAHAN DIMULAI DI SINI ---
+
+        // 1. Tentukan pesan error kustom dalam Bahasa Indonesia
+        $messages = [
+            'npm.numeric' => 'NPM harus berupa angka.',
+            'npm.max_digits' => 'NPM tidak boleh lebih dari 10 digit.',
+            'npm.unique' => 'NPM ini sudah terdaftar.',
+            'nama.regex' => 'Nama lengkap hanya boleh berisi huruf dan spasi.',
+            'jurusan.regex' => 'Jurusan hanya boleh berisi huruf dan spasi.',
+            'email.unique' => 'Email ini sudah terdaftar.',
+            'email.email' => 'Format email tidak valid.',
+        ];
+
+        // 2. Terapkan aturan validasi baru
         $request->validate([
-            'npm' => 'required|unique:mahasiswas|unique:users|max:20',
-            'nama' => 'required|max:255',
-            'jurusan' => 'nullable|max:100',
-            'email' => 'required|email|unique:users|max:255',
+            'npm' => 'required|numeric|max_digits:10|unique:mahasiswas,npm|unique:users,npm',
+            'nama' => 'required|max:255|regex:/^[a-zA-Z\s]+$/',
+            'jurusan' => 'nullable|max:100|regex:/^[a-zA-Z\s]+$/',
+            'email' => 'required|email|unique:users,email|max:255',
             'password' => 'required|min:6',
-        ]);
+        ], $messages); // 3. Masukkan pesan kustom ke validator
+
+        // --- AKHIR PERUBAHAN ---
 
         DB::beginTransaction();
         try {
@@ -87,12 +105,42 @@ class MahasiswaController extends Controller
     {
         $user = User::where('npm', $mahasiswa->npm)->first();
 
+        // --- PERUBAHAN DIMULAI DI SINI ---
+
+        // 1. Tentukan pesan error kustom
+        $messages = [
+            'npm.numeric' => 'NPM harus berupa angka.',
+            'npm.max_digits' => 'NPM tidak boleh lebih dari 10 digit.',
+            'npm.unique' => 'NPM ini sudah terdaftar.',
+            'nama.regex' => 'Nama lengkap hanya boleh berisi huruf dan spasi.',
+            'jurusan.regex' => 'Jurusan hanya boleh berisi huruf dan spasi.',
+            'email.unique' => 'Email ini sudah terdaftar.',
+            'email.email' => 'Format email tidak valid.',
+        ];
+
+        // 2. Terapkan aturan validasi baru
         $request->validate([
-            'npm' => 'required|max:20|unique:mahasiswas,npm,' . $mahasiswa->id . '|unique:users,npm,' . ($user ? $user->id : 'NULL'),
-            'nama' => 'required|max:255',
-            'jurusan' => 'nullable|max:100',
-            'email' => 'required|email|max:255|unique:users,email,' . ($user ? $user->id : 'NULL'),
-        ]);
+            // Rule::unique('mahasiswas')->ignore($mahasiswa->id) adalah cara aman untuk "unique except this user"
+            'npm' => [
+                'required',
+                'numeric',
+                'max_digits:10',
+                Rule::unique('mahasiswas')->ignore($mahasiswa->id),
+                // Cek ke tabel users, abaikan user yang terhubung (jika ada)
+                Rule::unique('users')->ignore($user ? $user->id : null),
+            ],
+            'nama' => 'required|max:255|regex:/^[a-zA-Z\s]+$/',
+            'jurusan' => 'nullable|max:100|regex:/^[a-zA-Z\s]+$/',
+            'email' => [
+                'required',
+                'email',
+                'max:255',
+                // Cek ke tabel users, abaikan user yang terhubung (jika ada)
+                Rule::unique('users')->ignore($user ? $user->id : null),
+            ],
+        ], $messages); // 3. Masukkan pesan kustom ke validator
+
+        // --- AKHIR PERUBAHAN ---
 
         DB::beginTransaction();
         try {

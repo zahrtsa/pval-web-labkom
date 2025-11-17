@@ -4,8 +4,8 @@
             <h2 class="font-semibold text-xl text-gray-800 leading-tight">
                 <i class="fas fa-desktop mr-2"></i> Data Komputer per Lab
             </h2>
-            <a href="{{ route('admin.komputers.create') }}" 
-               class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded inline-flex items-center gap-2">
+            <a href="{{ route('admin.komputers.create') }}"
+                class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded inline-flex items-center gap-2">
                 <i class="fas fa-plus"></i> Tambah Komputer
             </a>
         </div>
@@ -19,20 +19,30 @@
                 <i class="fas fa-building"></i> Daftar Laboratorium
             </h3>
             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
-                @foreach($labs as $lab)
-                    <a href="{{ route('admin.komputers.byLab', $lab->id) }}"
-                       class="block bg-white border border-gray-200 rounded-lg shadow hover:shadow-md hover:border-indigo-400 transition-all duration-200">
+
+                <!-- Tombol "Semua Lab" -->
+                <a href="{{ route('admin.komputers.index') }}"
+                   class="block bg-white border rounded-lg shadow hover:shadow-md transition-all duration-200 {{ (!isset($lab) || !$lab) ? 'border-indigo-500 ring-2 ring-indigo-300' : 'border-gray-200 hover:border-indigo-400' }}">
+                    <div class="p-5">
+                        <h4 class="text-lg font-semibold {{ (!isset($lab) || !$lab) ? 'text-indigo-700' : 'text-gray-700' }}">Semua Lab</h4>
+                        <p class="text-sm text-gray-600">Tampilkan semua komputer</p>
+                    </div>
+                </a>
+
+                @foreach($labs as $labItem)
+                    <a href="{{ route('admin.komputers.byLab', $labItem->id) }}"
+                       class="block bg-white border rounded-lg shadow hover:shadow-md transition-all duration-200 {{ (isset($lab) && $lab && $lab->id == $labItem->id) ? 'border-indigo-500 ring-2 ring-indigo-300' : 'border-gray-200 hover:border-indigo-400' }}">
                         <div class="p-5">
                             <div class="flex justify-between items-center mb-3">
-                                <h4 class="text-lg font-semibold text-indigo-700">{{ $lab->nama_lab }}</h4>
+                                <h4 class="text-lg font-semibold {{ (isset($lab) && $lab && $lab->id == $labItem->id) ? 'text-indigo-700' : 'text-gray-700' }}">{{ $labItem->nama_lab }}</h4>
                                 <i class="fas fa-desktop text-indigo-500"></i>
                             </div>
                             <p class="text-sm text-gray-600 flex items-center gap-2">
-                                <i class="fas fa-map-marker-alt text-gray-400"></i> 
-                                {{ $lab->lokasi ?? 'Lokasi tidak diketahui' }}
+                                <i class="fas fa-map-marker-alt text-gray-400"></i>
+                                {{ $labItem->lokasi ?? 'Lokasi tidak diketahui' }}
                             </p>
                             <p class="mt-2 text-sm font-medium text-gray-700">
-                                {{ $lab->komputers_count ?? 0 }} Komputer
+                                {{ $labItem->komputers_count ?? 0 }} Komputer
                             </p>
                         </div>
                     </a>
@@ -42,11 +52,16 @@
 
         <!-- FILTER / SEARCH -->
         <div class="bg-white shadow-sm rounded-lg p-6">
-            <form method="GET" action="{{ route('admin.komputers.index') }}" class="flex gap-2 mb-4">
+
+            <!--
+                INI PERUBAHAN UTAMA:
+                Action form akan dinamis. Jika $lab ada, search ke byLab. Jika tidak, search ke index.
+            -->
+            <form method="GET" action="{{ (isset($lab) && $lab) ? route('admin.komputers.byLab', $lab->id) : route('admin.komputers.index') }}" class="flex gap-2 mb-4">
                 <div class="relative flex-1">
                     <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
                     <input name="search" value="{{ request('search') }}"
-                           placeholder="Cari komputer atau lab..."
+                           placeholder="Cari nomor komputer..."
                            class="pl-10 w-full rounded-md border border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 text-sm" />
                 </div>
                 <button type="submit"
@@ -55,7 +70,11 @@
                 </button>
             </form>
 
-            <!-- JIKA MELIHAT LAB SPESIFIK -->
+            <!--
+                INI PERBAIKANNYA:
+                Sekarang $lab akan selalu ada jika Anda memfilter byLab,
+                bahkan setelah Anda melakukan pencarian.
+            -->
             @if(isset($lab) && $lab)
                 <h3 class="text-lg font-semibold mb-4">
                     <i class="fas fa-building mr-2 text-indigo-500"></i>
@@ -64,8 +83,12 @@
                         (Total: {{ $lab->komputers_count }} Unit)
                     </span>
                 </h3>
+            @else
+                <h3 class="text-lg font-semibold mb-4">
+                    <i class="fas fa-globe-americas mr-2 text-indigo-500"></i>
+                    Menampilkan Semua Komputer
+                </h3>
             @endif
-
 
 
             <!-- TABEL KOMPUTER -->
@@ -96,11 +119,11 @@
                                 <td class="px-6 py-3 text-sm font-semibold text-gray-800">{{ $komputer->nomor_komputer }}</td>
                                 <td class="px-6 py-3 text-sm text-gray-700">{{ $komputer->lab->nama_lab }}</td>
                                 <td class="px-6 py-3">
-                                    <span class="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded-full 
-                                        {{ $komputer->status === 'aktif' ? 'bg-green-100 text-green-800' 
-                                        : ($komputer->status === 'maintenance' ? 'bg-yellow-100 text-yellow-900' 
+                                    <span class="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded-full
+                                        {{ $komputer->status === 'aktif' ? 'bg-green-100 text-green-800'
+                                        : ($komputer->status === 'maintenance' ? 'bg-yellow-100 text-yellow-900'
                                         : 'bg-red-100 text-red-800') }}">
-                                        <i class="fas {{ $komputer->status === 'aktif' ? 'fa-check-circle' 
+                                        <i class="fas {{ $komputer->status === 'aktif' ? 'fa-check-circle'
                                         : ($komputer->status === 'maintenance' ? 'fa-tools' : 'fa-ban') }}"></i>
                                         {{ ucfirst($komputer->status) }}
                                     </span>
@@ -120,7 +143,8 @@
                         @endforelse
                     </tbody>
                 </table>
-                <div class="mt-4">{{ $komputers->links() }}</div>
+                <!-- Menjaga parameter pencarian saat berpindah halaman pagination -->
+                <div class="mt-4">{{ $komputers->appends(request()->query())->links() }}</div>
             </div>
         </div>
     </div>
